@@ -35,7 +35,7 @@ except Exception:
     pass
 
 app = Flask(__name__, 
-            static_folder='../frontend',
+            static_folder='static',
             template_folder='../frontend')
 CORS(app)
 

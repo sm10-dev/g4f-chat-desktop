@@ -4,6 +4,7 @@ g4f Chat Desktop - PyWebView Launcher
 """
 import sys
 import webview
+import threading
 from pathlib import Path
 
 # Add backend directory to path so we can import the Flask app
@@ -13,14 +14,12 @@ sys.path.insert(0, str(current_dir / "backend"))
 # Import the Flask app object from your server.py
 from server import app
 
-def main():
-    print("=" * 50)
-    print("🚀 Starting g4f Chat Desktop...")
-    print("=" * 50)
-    
-    # Create a native desktop window that serves the Flask app
-    webview.create_window('g4f Chat Desktop', app, width=1200, height=800)
-    webview.start(debug=False)
+def run_flask():
+    app.run(host="127.0.0.1", port=5000, debug=False, use_reloader=False)
 
 if __name__ == '__main__':
-    main()
+    flask_thread = threading.Thread(target=run_flask, daemon=True)
+    flask_thread.start()
+
+    webview.create_window("g4f Chat Desktop", "http://127.0.0.1:5000", width=1200, height=800)
+    webview.start(debug=False)

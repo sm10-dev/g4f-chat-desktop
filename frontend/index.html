@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>g4f Chat Desktop</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="http://127.0.0.1:5000/static/js/highlight.min.js"></script>
+    <link rel="stylesheet" href="http://127.0.0.1:5000/static/css/github-dark.min.css">
+    <script>
+        hljs.highlightAll();
+    </script>
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
@@ -258,6 +264,23 @@
             margin-bottom: 1rem;
             font-size: 0.875rem;
         }
+
+        pre {
+            background-color: #1e1e1e;
+            padding: 12px;
+            border-radius: 8px;
+            overflow-x: auto;
+            border: 1px solid var(--border-color);
+        }
+
+        code {
+            font-family: Consolas, Monaco, monospace;
+            font-size: 0.9rem;
+        }
+
+        .hljs {
+            background: transparent !important;
+        }
         
         /* Responsive */
         @media (max-width: 768px) {
@@ -436,7 +459,16 @@
 
         function appendToMessage(id, text) {
             const el = document.querySelector(`#${id} .message-content`);
-            el.textContent += text;
+
+            el.dataset.raw = (el.dataset.raw || "") + text;
+
+            el.innerHTML = marked.parse(el.dataset.raw);
+
+            if (window.hljs) {
+                el.querySelectorAll('pre code').forEach(block => {
+                    hljs.highlightElement(block);
+                });
+            }
         }
         
         // Initialize
@@ -634,8 +666,14 @@
                         <i class="bi bi-clipboard"></i>
                     </button>
                 </div>
-                <div class="message-content">${escapeHtml(content)}</div>
+                <div class="message-content">${marked.parse(content)}</div>
             `;
+
+            if (window.hljs) {
+                messageDiv.querySelectorAll('pre code').forEach(block => {
+                    hljs.highlightElement(block);
+                });
+            }
             
             container.appendChild(messageDiv);
             scrollToBottom();
