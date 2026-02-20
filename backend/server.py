@@ -2,7 +2,7 @@
 """
 g4f Chat Desktop - Backend Server
 """
-from flask import Flask, request, jsonify, send_from_directory
+from flask import Flask, request, jsonify, send_from_directory, Response
 from flask_cors import CORS
 import g4f
 from g4f.models import ModelUtils
@@ -80,72 +80,58 @@ def list_models():
 
 @app.route('/api/chat', methods=['POST'])
 def chat():
-    """API endpoint for chat"""
     try:
         data = request.json
         message = data.get('message', '').strip()
         model_name = data.get('model', 'gpt-4o-mini')
         session_id = data.get('session_id', 'default')
-        
+
         if not message:
             return jsonify({"success": False, "error": "Empty message"})
-        
-        # Initialize conversation history for session
+
         if session_id not in conversations:
             conversations[session_id] = []
-        
-        # Add user message to history
+
         conversations[session_id].append({
             "role": "user",
             "content": message
         })
-        
-        # Get response from g4f
-        try:
-            response = g4f.ChatCompletion.create(
-                model=model_name,
-                messages=conversations[session_id],
-                stream=False,
-                ignore_working=True   # ← IMPORTANT
-            )
-            
-            # Add assistant response to history
-            conversations[session_id].append({
-                "role": "assistant",
-                "content": response
-            })
-            
-            return jsonify({
-                "success": True,
-                "response": response,
-                "session_id": session_id
-            })
-            
-        except Exception as e:
-            # Try fallback model if primary fails
-            print(f"Model {model_name} failed: {e}")
+
+        def generate():
+            full_response = ""
+
             try:
-                response = g4f.ChatCompletion.create(
-                    model="gpt-4o-mini",
+                stream = g4f.ChatCompletion.create(
+                    model=model_name,
                     messages=conversations[session_id],
-                    stream=False
+                    stream=True,
+                    ignore_working=True
                 )
-                conversations[session_id].append({
-                    "role": "assistant",
-                    "content": response
-                })
-                return jsonify({
-                    "success": True,
-                    "response": response,
-                    "session_id": session_id,
-                    "note": f"Used fallback model (gpt-4o-mini) because {model_name} failed"
-                })
-            except Exception as e2:
-                return jsonify({
-                    "success": False, 
-                    "error": f"All models failed: {str(e2)}"
-                })
-                
+
+                for chunk in stream:
+
+                    token = None
+
+                    # ⭐ Handle OpenAI-style dict responses
+                    if isinstance(chunk, dict):
+                        try:
+                            token = chunk["choices"][0]["delta"].get("content")
+                        except Exception:
+                            token = None
+
+                    # ⭐ Handle plain text providers
+                    elif isinstance(chunk, str):
+                        token = chunk
+
+                    if token:
+                        full_response += token
+                        yield f"data: {json.dumps({'chunk': token})}\n\n"
+
+            except Exception as e:
+                yield f"data: {json.dumps({'error': str(e)})}\n\n"
+
+        return Response(generate(), mimetype='text/event-stream')
+
     except Exception as e:
         return jsonify({"success": False, "error": str(e)})
 

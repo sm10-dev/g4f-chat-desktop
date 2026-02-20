@@ -376,6 +376,33 @@
         function generateSessionId() {
             return 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
         }
+
+        function addEmptyAssistantMessage() {
+            const container = document.getElementById('chatContainer');
+            const id = 'msg-' + Date.now();
+
+            const div = document.createElement('div');
+            div.className = 'message assistant-message';
+            div.id = id;
+
+            div.innerHTML = `
+                <div class="message-header">
+                    <div class="assistant-icon">
+                        <i class="bi bi-robot"></i>
+                    </div>
+                    <span>${currentModel}</span>
+                </div>
+                <div class="message-content"></div>
+            `;
+
+            container.appendChild(div);
+            return id;
+        }
+
+        function appendToMessage(id, text) {
+            const el = document.querySelector(`#${id} .message-content`);
+            el.textContent += text;
+        }
         
         // Initialize
         document.addEventListener('DOMContentLoaded', function() {
@@ -476,53 +503,72 @@
         async function sendMessage() {
             const input = document.getElementById('messageInput');
             const message = input.value.trim();
-            
+
             if (!message || isProcessing) return;
-            
+
             isProcessing = true;
             updateSendButton();
-            
-            // Clear input and reset height
+
             input.value = '';
             input.style.height = 'auto';
-            
-            // Add user message to chat
+
             addMessage('user', message);
-            
-            // Show typing indicator
-            const typingId = showTypingIndicator();
-            
+
+            const assistantId = addEmptyAssistantMessage();
+
             try {
-                const response = await fetch('api/chat', {
+                const response = await fetch('/api/chat', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
+                    headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({
                         message: message,
                         model: currentModel,
                         session_id: sessionId
                     })
                 });
-                
-                const data = await response.json();
-                
-                // Remove typing indicator
-                removeMessage(typingId);
-                
-                if (data.success) {
-                    addMessage('assistant', data.response);
-                    if (data.note) {
-                        showNotification(data.note, 'warning');
-                    }
-                } else {
-                    addMessage('system', `Error: ${data.error}`);
-                    showNotification('Request failed', 'error');
+
+                // ⭐ PyWebView compatibility guard
+                if (!response.body) {
+                    const text = await response.text();
+                    appendToMessage(assistantId, text);
+                    return;
                 }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+
+                    const parts = buffer.split("\n\n");
+                    buffer = parts.pop();
+
+                    for (const part of parts) {
+                        if (!part.startsWith("data:")) continue;
+
+                        const jsonStr = part.replace("data:", "").trim();
+                        const data = JSON.parse(jsonStr);
+
+                        if (data.chunk) {
+                            appendToMessage(assistantId, data.chunk);
+                        }
+
+                        if (data.done) {
+                            isProcessing = false;
+                        }
+
+                        if (data.error) {
+                            appendToMessage(assistantId, "\n[Error] " + data.error);
+                        }
+                    }
+                }
+
             } catch (error) {
-                removeMessage(typingId);
-                addMessage('system', `Network error: ${error.message}`);
-                showNotification('Connection failed', 'error');
+                appendToMessage(assistantId, "\n[Network error] " + error.message);
             } finally {
                 isProcessing = false;
                 updateSendButton();
