@@ -8,6 +8,6 @@
     "build": "pyinstaller --onefile --windowed --name 'g4f Chat' main.py"
   },
   "keywords": ["g4f", "chatgpt", "desktop", "ai"],
-  "author": "You",
+  "author": "SM",
   "license": "MIT"
 }

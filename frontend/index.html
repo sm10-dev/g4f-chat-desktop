@@ -5,11 +5,44 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>g4f Chat Desktop</title>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script src="http://127.0.0.1:5000/static/js/highlight.min.js"></script>
-    <link rel="stylesheet" href="http://127.0.0.1:5000/static/css/github-dark.min.css">
+    <!-- ✅ FIX: Use CDN highlight.js (includes ALL language grammars).
+         The local highlight.min.js is a core-only build with no language definitions,
+         which is why code was detected but never coloured. -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+
+    <!-- ✅ FIX: Configure marked to use highlight.js AFTER both libs are loaded -->
     <script>
-        hljs.highlightAll();
+        document.addEventListener('DOMContentLoaded', function() {
+            const renderer = new marked.Renderer();
+
+            renderer.code = function(code, language) {
+                // marked v9+ passes an object token instead of (code, lang) args
+                if (typeof code === 'object' && code !== null) {
+                    language = code.lang || '';
+                    code = code.text || '';
+                }
+
+                const validLang = language && hljs.getLanguage(language);
+                const highlighted = validLang
+                    ? hljs.highlight(code, { language, ignoreIllegals: true }).value
+                    : hljs.highlightAuto(code).value;
+
+                const langLabel = language
+                    ? `<span class="code-lang-label">${language}</span>`
+                    : '';
+
+                return `<pre>${langLabel}<code class="hljs ${validLang ? 'language-' + language : ''}">${highlighted}</code></pre>`;
+            };
+
+            marked.setOptions({
+                renderer,
+                breaks: true,
+                gfm: true,
+            });
+        });
     </script>
+
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
@@ -173,6 +206,11 @@
             user-select: text !important;
             -webkit-user-select: text !important;
         }
+
+        /* ✅ FIX: Prevent pre from inheriting white-space:pre-wrap which breaks code blocks */
+        .message-content pre {
+            white-space: pre;
+        }
         
         .typing-indicator {
             display: flex;
@@ -279,6 +317,7 @@
             border: 1px solid var(--border-color);
             user-select: text !important;
             -webkit-user-select: text !important;
+            position: relative;  /* ✅ for lang label positioning */
         }
 
         code {
@@ -290,6 +329,17 @@
 
         .hljs {
             background: transparent !important;
+        }
+
+        /* ✅ Language label badge on code blocks */
+        .code-lang-label {
+            display: block;
+            font-size: 0.7rem;
+            font-family: Consolas, Monaco, monospace;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            margin-bottom: 6px;
+            letter-spacing: 0.05em;
         }
         
         /* Responsive */
@@ -467,18 +517,13 @@
             return id;
         }
 
+        // ✅ FIX: appendToMessage now relies entirely on marked's renderer for highlighting.
+        // No need to call hljs.highlightElement() manually — the renderer handles it.
         function appendToMessage(id, text) {
             const el = document.querySelector(`#${id} .message-content`);
-
-            el.dataset.raw = (el.dataset.raw || "") + text;
-
+            el.dataset.raw = (el.dataset.raw || '') + text;
             el.innerHTML = marked.parse(el.dataset.raw);
-
-            if (window.hljs) {
-                el.querySelectorAll('pre code').forEach(block => {
-                    hljs.highlightElement(block);
-                });
-            }
+            scrollToBottom();
         }
         
         // Initialize
@@ -604,7 +649,7 @@
                     })
                 });
 
-                // ⭐ PyWebView compatibility guard
+                // PyWebView compatibility guard
                 if (!response.body) {
                     const text = await response.text();
                     appendToMessage(assistantId, text);
@@ -678,12 +723,6 @@
                 </div>
                 <div class="message-content">${marked.parse(content)}</div>
             `;
-
-            if (window.hljs) {
-                messageDiv.querySelectorAll('pre code').forEach(block => {
-                    hljs.highlightElement(block);
-                });
-            }
             
             container.appendChild(messageDiv);
             scrollToBottom();
@@ -725,7 +764,6 @@
         
         // Show notification
         function showNotification(message, type = 'info') {
-            // Simple alert for now - could be enhanced with toast
             console.log(`[${type}] ${message}`);
         }
         

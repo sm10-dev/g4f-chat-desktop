@@ -1,0 +1,24 @@
+.
+├── backend
+│   ├── __pycache__
+│   │   └── server.cpython-313.pyc
+│   ├── server.py
+│   └── static
+│       ├── css
+│       │   ├── github-dark.css
+│       │   └── github-dark.min.css
+│       └── js
+│           └── highlight.min.js
+├── frontend
+│   └── index.html
+├── har_and_cookies
+│   ├── conversations.json
+│   ├── default.har
+│   └── models
+│       └── 2026-02-20
+│           └── https_g4f.space_api_pollinations_models.json
+├── main.py
+├── package.json
+└── s.txt
+
+10 directories, 12 files
