@@ -34,6 +34,8 @@
             padding: 0;
             height: 100vh;
             overflow: hidden;
+            user-select: text !important;
+            -webkit-user-select: text !important;
         }
         
         /* Sidebar */
@@ -117,6 +119,8 @@
             margin-left: auto;
             margin-right: auto;
             line-height: 1.6;
+            user-select: text !important;
+            -webkit-user-select: text !important;
         }
         
         .user-message {
@@ -166,6 +170,8 @@
         .message-content {
             white-space: pre-wrap;
             word-wrap: break-word;
+            user-select: text !important;
+            -webkit-user-select: text !important;
         }
         
         .typing-indicator {
@@ -271,11 +277,15 @@
             border-radius: 8px;
             overflow-x: auto;
             border: 1px solid var(--border-color);
+            user-select: text !important;
+            -webkit-user-select: text !important;
         }
 
         code {
             font-family: Consolas, Monaco, monospace;
             font-size: 0.9rem;
+            user-select: text !important;
+            -webkit-user-select: text !important;
         }
 
         .hljs {
