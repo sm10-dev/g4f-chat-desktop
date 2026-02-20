@@ -249,6 +249,28 @@ def chat():
         return jsonify({"success": False, "error": str(e)})
 
 
+# ── Truncate conversation from a message index ────────────────────────────────
+@app.route('/api/conversations/<session_id>/truncate', methods=['POST'])
+def truncate_conversation(session_id):
+    """Delete all messages from `from_index` onwards, so a prompt can be re-run."""
+    try:
+        data       = request.json
+        from_index = data.get('from_index')
+        if from_index is None:
+            return jsonify({"success": False, "error": "from_index required"}), 400
+
+        chat = conversations.get(session_id)
+        if not chat:
+            return jsonify({"success": False, "error": "Not found"}), 404
+
+        chat["messages"]   = chat["messages"][:from_index]
+        chat["updated_at"] = time.time()
+        save_chats(conversations)
+        return jsonify({"success": True})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)})
+
+
 # ── Legacy clear endpoint (kept for compatibility) ─────────────────────────────
 @app.route('/api/clear', methods=['POST'])
 def clear_conversation():

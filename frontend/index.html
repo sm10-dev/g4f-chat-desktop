@@ -268,6 +268,64 @@
         .message:hover .copy-btn { opacity: 1; }
         .copy-btn:hover           { color: var(--text-primary); }
 
+        /* ── Edit button (user messages only) ──────────────────── */
+        .edit-btn {
+            background: none; border: none;
+            color: var(--text-secondary);
+            opacity: 0; cursor: pointer;
+            transition: opacity 0.15s, color 0.15s;
+            padding: 2px 6px; border-radius: 4px;
+            margin-left: 4px;
+        }
+        .message:hover .edit-btn { opacity: 1; }
+        .edit-btn:hover           { color: var(--text-primary); }
+
+        /* ── Inline edit area ───────────────────────────────────── */
+        .edit-textarea {
+            width: 100%;
+            background: var(--bg-secondary);
+            border: 1px solid var(--accent);
+            border-radius: 6px;
+            color: var(--text-primary);
+            padding: 0.6rem 0.75rem;
+            font-family: inherit;
+            font-size: 1rem;
+            line-height: 1.5;
+            resize: none;
+            min-height: 60px;
+            max-height: 300px;
+            box-shadow: 0 0 0 2px rgba(16,163,127,0.2);
+        }
+        .edit-textarea:focus { outline: none; }
+        .edit-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+            justify-content: flex-end;
+        }
+        .edit-save-btn {
+            background: var(--accent);
+            border: none;
+            color: #fff;
+            padding: 5px 14px;
+            border-radius: 5px;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: opacity 0.15s;
+        }
+        .edit-save-btn:hover { opacity: 0.85; }
+        .edit-cancel-btn {
+            background: none;
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 5px 14px;
+            border-radius: 5px;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .edit-cancel-btn:hover { background: rgba(255,255,255,0.07); }
+
         /* ── Code ───────────────────────────────────────────────── */
         pre {
             background: #1e1e1e;
@@ -662,7 +720,7 @@ async function openChat(id) {
 function renderHistory(convo) {
     const container = document.getElementById('chatContainer');
     container.innerHTML = '';
-    (convo.messages || []).forEach(msg => addMessageToDOM(msg.role, msg.content));
+    (convo.messages || []).forEach((msg, idx) => addMessageToDOM(msg.role, msg.content, idx));
     scrollToBottom();
 }
 
@@ -705,7 +763,7 @@ async function sendMessage() {
     const welcome = document.getElementById('welcomeScreen');
     if (welcome) welcome.remove();
 
-    addMessageToDOM('user', message);
+    addMessageToDOM('user', message, msgIndexForNewMessage());
     const assistantId = addEmptyAssistantMessage();
 
     let wasAborted = false;
@@ -776,7 +834,7 @@ function stopGeneration() {
 }
 
 // ── DOM helpers ────────────────────────────────────────────────────────
-function addMessageToDOM(role, content) {
+function addMessageToDOM(role, content, msgIndex) {
     const container = document.getElementById('chatContainer');
     const div = document.createElement('div');
     div.className = `message ${role === 'user' ? 'user-message' : 'assistant-message'}`;
@@ -786,10 +844,22 @@ function addMessageToDOM(role, content) {
         : '<div class="assistant-icon"><i class="bi bi-robot"></i></div>';
     const label = role === 'user' ? 'You' : currentModel;
 
+    // Store message index on user messages so we know where to truncate
+    if (role === 'user' && msgIndex !== undefined) {
+        div.dataset.msgIndex = msgIndex;
+    }
+
+    const editBtn = role === 'user'
+        ? `<button class="edit-btn" onclick="startEdit(this)" title="Edit message">
+               <i class="bi bi-pencil"></i>
+           </button>`
+        : '';
+
     div.innerHTML = `
         <div class="message-header">
             ${icon}
             <span>${escHtml(label)}</span>
+            ${editBtn}
             <button class="copy-btn" onclick="copyMessage(this)" title="Copy">
                 <i class="bi bi-clipboard"></i>
             </button>
@@ -845,6 +915,102 @@ function copyCode(btn) {
             btn.innerHTML = '<i class="bi bi-clipboard"></i> Copy';
         }, 1500);
     });
+}
+
+// ── Edit message ───────────────────────────────────────────────────────
+
+// Returns the index the next user message will have in the messages array.
+// We count existing user+assistant message divs in the DOM to infer it.
+function msgIndexForNewMessage() {
+    return document.querySelectorAll('#chatContainer .message').length;
+}
+
+function startEdit(btn) {
+    if (isProcessing) return;
+    const msgDiv     = btn.closest('.message');
+    const contentDiv = msgDiv.querySelector('.message-content');
+
+    // Grab the plain text of the current message
+    const originalText = contentDiv.innerText.trim();
+
+    // Replace content with an editable textarea + action buttons
+    contentDiv.innerHTML = `
+        <textarea class="edit-textarea" id="editTextarea">${escHtml(originalText)}</textarea>
+        <div class="edit-actions">
+            <button class="edit-cancel-btn" onclick="cancelEdit(this)">Cancel</button>
+            <button class="edit-save-btn"   onclick="saveEdit(this)">
+                <i class="bi bi-send"></i> Save & Rerun
+            </button>
+        </div>`;
+
+    // Auto-resize the textarea to fit its content
+    const ta = contentDiv.querySelector('.edit-textarea');
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(ta.scrollHeight, 300) + 'px';
+    ta.addEventListener('input', () => {
+        ta.style.height = 'auto';
+        ta.style.height = Math.min(ta.scrollHeight, 300) + 'px';
+    });
+    ta.focus();
+    // Move cursor to end
+    ta.selectionStart = ta.selectionEnd = ta.value.length;
+
+    // Hide the edit/copy header buttons while editing
+    msgDiv.querySelectorAll('.edit-btn, .copy-btn').forEach(b => b.style.visibility = 'hidden');
+}
+
+function cancelEdit(btn) {
+    const msgDiv     = btn.closest('.message');
+    const contentDiv = msgDiv.querySelector('.message-content');
+    const msgIndex   = parseInt(msgDiv.dataset.msgIndex, 10);
+
+    // Restore original content by re-fetching from the backend conversation
+    fetch(`/api/conversations/${currentSession}`)
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                const msg = data.conversation.messages[msgIndex];
+                if (msg) {
+                    contentDiv.innerHTML = marked.parse(msg.content);
+                }
+            }
+        });
+
+    msgDiv.querySelectorAll('.edit-btn, .copy-btn').forEach(b => b.style.visibility = '');
+}
+
+async function saveEdit(btn) {
+    const msgDiv     = btn.closest('.message');
+    const ta         = msgDiv.querySelector('.edit-textarea');
+    const newText    = ta.value.trim();
+    if (!newText) return;
+
+    const msgIndex = parseInt(msgDiv.dataset.msgIndex, 10);
+
+    // 1. Truncate backend messages from this index onwards
+    try {
+        const res = await fetch(`/api/conversations/${currentSession}/truncate`, {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body:    JSON.stringify({ from_index: msgIndex }),
+        });
+        if (!res.ok) throw new Error('Truncate failed');
+    } catch (e) {
+        console.error(e);
+        return;
+    }
+
+    // 2. Remove this message and all subsequent DOM message nodes
+    const container  = document.getElementById('chatContainer');
+    const allMsgs    = [...container.querySelectorAll('.message')];
+    const thisIndex  = allMsgs.indexOf(msgDiv);
+    allMsgs.slice(thisIndex).forEach(el => el.remove());
+
+    // 3. Re-send via the normal sendMessage flow by injecting into the input
+    const input = document.getElementById('messageInput');
+    input.value = newText;
+    autoResize(input);
+    sendMessage();
 }
 
 // ── Delete ─────────────────────────────────────────────────────────────
