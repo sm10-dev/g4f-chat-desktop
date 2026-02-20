@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>g4f Chat Desktop</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --sidebar-width: 260px;
+            --bg-primary: #343541;
+            --bg-secondary: #202123;
+            --text-primary: #ECECF1;
+            --text-secondary: #C5C5D2;
+            --border-color: #4D4D4F;
+            --user-msg-bg: #343541;
+            --assistant-msg-bg: #444654;
+        }
+        
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            width: var(--sidebar-width);
+            background-color: var(--bg-secondary);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            z-index: 1000;
+        }
+        
+        .sidebar-header {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .new-chat-btn {
+            background-color: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            width: 100%;
+            text-align: left;
+            padding: 0.75rem 1rem;
+            border-radius: 0.375rem;
+            transition: background-color 0.2s;
+        }
+        
+        .new-chat-btn:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        
+        .model-selector {
+            margin: 1rem;
+            padding: 0.5rem;
+            background-color: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            border-radius: 0.375rem;
+            width: calc(100% - 2rem);
+        }
+        
+        .sidebar-footer {
+            margin-top: auto;
+            padding: 1rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+        
+        /* Main Chat Area */
+        .main-content {
+            margin-left: var(--sidebar-width);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 2rem 1rem;
+            scroll-behavior: smooth;
+        }
+        
+        .chat-input-container {
+            padding: 1.5rem;
+            background-color: var(--bg-primary);
+            border-top: 1px solid var(--border-color);
+        }
+        
+        .message {
+            margin-bottom: 1.5rem;
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            line-height: 1.6;
+        }
+        
+        .user-message {
+            background-color: var(--user-msg-bg);
+            border: 1px solid var(--border-color);
+        }
+        
+        .assistant-message {
+            background-color: var(--assistant-msg-bg);
+            border: 1px solid var(--border-color);
+        }
+        
+        .message-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.75rem;
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+        
+        .user-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 0.25rem;
+            background-color: #5436DA;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 0.75rem;
+            font-size: 0.875rem;
+        }
+        
+        .assistant-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 0.25rem;
+            background-color: #10a37f;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 0.75rem;
+            font-size: 0.875rem;
+        }
+        
+        .message-content {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 1rem 1.5rem;
+            background-color: var(--assistant-msg-bg);
+            border-radius: 0.5rem;
+            max-width: 800px;
+            margin: 0 auto 1.5rem;
+        }
+        
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--text-secondary);
+            border-radius: 50%;
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+        
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+        
+        .input-group {
+            max-width: 800px;
+            margin: 0 auto;
+            position: relative;
+        }
+        
+        .chat-input {
+            width: 100%;
+            padding: 1rem 3rem 1rem 1rem;
+            background-color: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 0.75rem;
+            color: var(--text-primary);
+            resize: none;
+            min-height: 52px;
+            max-height: 200px;
+            font-family: inherit;
+            font-size: 1rem;
+            line-height: 1.5;
+        }
+        
+        .chat-input:focus {
+            outline: none;
+            border-color: #10a37f;
+            box-shadow: 0 0 0 2px rgba(16, 163, 127, 0.2);
+        }
+        
+        .send-btn {
+            position: absolute;
+            right: 0.75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            transition: color 0.2s, background-color 0.2s;
+        }
+        
+        .send-btn:hover:not(:disabled) {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: var(--text-primary);
+        }
+        
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .status-bar {
+            padding: 0.5rem 1rem;
+            background-color: var(--bg-secondary);
+            border-top: 1px solid var(--border-color);
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+        
+        .error-message {
+            background-color: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #fca5a5;
+            padding: 0.75rem;
+            border-radius: 0.375rem;
+            margin-bottom: 1rem;
+            font-size: 0.875rem;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+                transition: transform 0.3s ease;
+            }
+            
+            .sidebar.active {
+                transform: translateX(0);
+            }
+            
+            .main-content {
+                margin-left: 0;
+            }
+            
+            .mobile-menu-btn {
+                display: block !important;
+            }
+        }
+        
+        .mobile-menu-btn {
+            display: none;
+            position: fixed;
+            top: 1rem;
+            left: 1rem;
+            z-index: 1001;
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 0.5rem;
+            border-radius: 0.375rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <!-- Mobile Menu Button -->
+    <button class="mobile-menu-btn" onclick="toggleSidebar()">
+        <i class="bi bi-list"></i>
+    </button>
+    
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <button class="new-chat-btn" onclick="newChat()">
+                <i class="bi bi-plus-lg"></i> New Chat
+            </button>
+        </div>
+        
+        <div class="px-3">
+            <label class="form-label text-secondary small">Model</label>
+            <select class="form-select model-selector" id="modelSelect" onchange="changeModel()">
+                <option value="" disabled selected>Loading models...</option>
+            </select>
+        </div>
+        
+        <div class="sidebar-footer">
+            <div class="d-flex justify-content-between align-items-center">
+                <span>g4f Chat Desktop</span>
+                <span class="badge bg-secondary">v1.0</span>
+            </div>
+            <div class="mt-2">
+                <small class="text-secondary">
+                    <i class="bi bi-info-circle"></i> Free AI via g4f
+                </small>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="chat-container" id="chatContainer">
+            <!-- Welcome message -->
+            <div class="text-center mt-5 mb-4">
+                <h2>g4f Chat Desktop</h2>
+                <p class="text-secondary">Select a model and start chatting!</p>
+                <div class="mt-3">
+                    <button class="btn btn-outline-secondary btn-sm" onclick="loadExample()">
+                        <i class="bi bi-lightbulb"></i> Show Example
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="chat-input-container">
+            <div class="input-group">
+                <textarea 
+                    class="chat-input" 
+                    id="messageInput" 
+                    placeholder="Message g4f..."
+                    rows="1"
+                    onkeydown="handleKeyPress(event)"
+                    oninput="autoResize(this)"
+                ></textarea>
+                <button class="send-btn" id="sendBtn" onclick="sendMessage()" disabled>
+                    <i class="bi bi-send-fill"></i>
+                </button>
+            </div>
+            <div class="status-bar" id="statusBar">
+                Ready • g4f provides free access to multiple AI models
+            </div>
+        </div>
+    </div>
+    
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // Global state
+        let currentModel = 'gpt-4o-mini';
+        let sessionId = generateSessionId();
+        let isProcessing = false;
+        
+        // Generate unique session ID
+        function generateSessionId() {
+            return 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        }
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            loadModels();
+            document.getElementById('messageInput').focus();
+        });
+        
+        // Auto-resize textarea
+        function autoResize(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = Math.min(textarea.scrollHeight, 200) + 'px';
+            updateSendButton();
+        }
+        
+        // Update send button state
+        function updateSendButton() {
+            const input = document.getElementById('messageInput');
+            const btn = document.getElementById('sendBtn');
+            btn.disabled = input.value.trim() === '' || isProcessing;
+        }
+        
+        // Handle key press
+        function handleKeyPress(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        }
+        
+        // Toggle sidebar (mobile)
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('active');
+        }
+        
+        // Load available models
+        async function loadModels() {
+            const select = document.getElementById('modelSelect');
+            try {
+                const response = await fetch('api/models');
+                const data = await response.json();
+                
+                if (data.success) {
+                    select.innerHTML = '';
+                    data.models.forEach(model => {
+                        const option = document.createElement('option');
+                        option.value = model.name;
+                        option.textContent = `${model.name} (${model.provider})`;
+                        select.appendChild(option);
+                    });
+                    
+                    // Set default model
+                    if (data.models.length > 0) {
+                        currentModel = data.models[0].name;
+                        select.value = currentModel;
+                    }
+                } else {
+                    select.innerHTML = '<option>Failed to load models</option>';
+                }
+            } catch (error) {
+                console.error('Error loading models:', error);
+                select.innerHTML = '<option>Error connecting to server</option>';
+            }
+            updateSendButton();
+        }
+        
+        // Change model
+        function changeModel() {
+            const select = document.getElementById('modelSelect');
+            currentModel = select.value;
+            console.log('Model changed to:', currentModel);
+        }
+        
+        // New chat
+        function newChat() {
+            sessionId = generateSessionId();
+            document.getElementById('chatContainer').innerHTML = `
+                <div class="text-center mt-5 mb-4">
+                    <h2>g4f Chat Desktop</h2>
+                    <p class="text-secondary">Select a model and start chatting!</p>
+                    <div class="mt-3">
+                        <button class="btn btn-outline-secondary btn-sm" onclick="loadExample()">
+                            <i class="bi bi-lightbulb"></i> Show Example
+                        </button>
+                    </div>
+                </div>
+            `;
+            updateSendButton();
+        }
+        
+        // Load example
+        function loadExample() {
+            document.getElementById('messageInput').value = "Hello! Can you tell me about yourself and what you can do?";
+            autoResize(document.getElementById('messageInput'));
+            document.getElementById('messageInput').focus();
+        }
+        
+        // Send message
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (!message || isProcessing) return;
+            
+            isProcessing = true;
+            updateSendButton();
+            
+            // Clear input and reset height
+            input.value = '';
+            input.style.height = 'auto';
+            
+            // Add user message to chat
+            addMessage('user', message);
+            
+            // Show typing indicator
+            const typingId = showTypingIndicator();
+            
+            try {
+                const response = await fetch('api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        model: currentModel,
+                        session_id: sessionId
+                    })
+                });
+                
+                const data = await response.json();
+                
+                // Remove typing indicator
+                removeMessage(typingId);
+                
+                if (data.success) {
+                    addMessage('assistant', data.response);
+                    if (data.note) {
+                        showNotification(data.note, 'warning');
+                    }
+                } else {
+                    addMessage('system', `Error: ${data.error}`);
+                    showNotification('Request failed', 'error');
+                }
+            } catch (error) {
+                removeMessage(typingId);
+                addMessage('system', `Network error: ${error.message}`);
+                showNotification('Connection failed', 'error');
+            } finally {
+                isProcessing = false;
+                updateSendButton();
+                scrollToBottom();
+            }
+        }
+        
+        // Add message to chat
+        function addMessage(role, content) {
+            const container = document.getElementById('chatContainer');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}-message`;
+            
+            const icon = role === 'user' ? 
+                '<div class="user-icon"><i class="bi bi-person"></i></div>' :
+                role === 'assistant' ? 
+                '<div class="assistant-icon"><i class="bi bi-robot"></i></div>' :
+                '<div class="assistant-icon" style="background-color: #ef4444;"><i class="bi bi-exclamation-triangle"></i></div>';
+            
+            const roleName = role === 'user' ? 'You' : 
+                           role === 'assistant' ? currentModel : 'System';
+            
+            messageDiv.innerHTML = `
+                <div class="message-header">
+                    ${icon}
+                    <span>${roleName}</span>
+                </div>
+                <div class="message-content">${escapeHtml(content)}</div>
+            `;
+            
+            container.appendChild(messageDiv);
+            scrollToBottom();
+        }
+        
+        // Show typing indicator
+        function showTypingIndicator() {
+            const container = document.getElementById('chatContainer');
+            const id = 'typing-' + Date.now();
+            const typingDiv = document.createElement('div');
+            typingDiv.id = id;
+            typingDiv.className = 'typing-indicator';
+            typingDiv.innerHTML = `
+                <div class="assistant-icon" style="width: 28px; height: 28px; margin-right: 0.75rem;">
+                    <i class="bi bi-robot"></i>
+                </div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+            `;
+            container.appendChild(typingDiv);
+            scrollToBottom();
+            return id;
+        }
+        
+        // Remove message by ID
+        function removeMessage(id) {
+            const element = document.getElementById(id);
+            if (element) element.remove();
+        }
+        
+        // Scroll to bottom
+        function scrollToBottom() {
+            const container = document.getElementById('chatContainer');
+            setTimeout(() => {
+                container.scrollTop = container.scrollHeight;
+            }, 100);
+        }
+        
+        // Show notification
+        function showNotification(message, type = 'info') {
+            // Simple alert for now - could be enhanced with toast
+            console.log(`[${type}] ${message}`);
+        }
+        
+        // Escape HTML to prevent XSS
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // Clear conversation
+        async function clearConversation() {
+            try {
+                await fetch('api/clear', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({session_id: sessionId})
+                });
+                newChat();
+            } catch (error) {
+                console.error('Clear failed:', error);
+            }
+        }
+    </script>
+</body>
+</html>

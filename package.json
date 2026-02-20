@@ -1,0 +1,13 @@
+{
+  "name": "g4f-chat-desktop",
+  "version": "1.0.0",
+  "description": "Desktop chat app using g4f",
+  "main": "main.py",
+  "scripts": {
+    "start": "python main.py",
+    "build": "pyinstaller --onefile --windowed --name 'g4f Chat' main.py"
+  },
+  "keywords": ["g4f", "chatgpt", "desktop", "ai"],
+  "author": "You",
+  "license": "MIT"
+}
