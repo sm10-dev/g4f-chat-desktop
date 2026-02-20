@@ -105,13 +105,19 @@
         .model-selector {
             width: 100%;
             padding: 0.45rem 0.6rem;
-            background: var(--bg-primary);
+            background-color: var(--bg-primary) !important;
             border: 1px solid var(--border-color);
-            color: var(--text-primary);
+            color: var(--text-primary) !important;
             border-radius: 0.375rem;
             font-size: 0.8rem;
+            -webkit-appearance: none;
+            appearance: none;
         }
         .model-selector:focus { outline: none; border-color: var(--accent); }
+        .model-selector option {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+        }
 
         /* Chat list */
         .chat-list {
