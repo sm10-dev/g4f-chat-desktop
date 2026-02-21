@@ -1,6 +1,6 @@
 # g4f Chat Desktop
 
-A free, offline-capable AI chat desktop application built with [gpt4free (g4f)](https://github.com/xtekky/gpt4free), Flask, and PyWebView. Runs as a native desktop window — no browser required — with persistent chat history, real-time streaming responses, full Markdown and LaTeX math rendering, syntax-highlighted code blocks, and one-click PDF export.
+A free AI chat desktop application built with [gpt4free (g4f)](https://github.com/xtekky/gpt4free), Flask, and PyWebView. Runs as a native desktop window — no browser required — with persistent chat history, real-time streaming responses, full Markdown and LaTeX math rendering, syntax-highlighted code blocks, and one-click PDF export.
 
 ---
 
