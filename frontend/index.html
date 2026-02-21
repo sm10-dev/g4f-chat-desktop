@@ -8,23 +8,100 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
 
+    <!-- KaTeX for math rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js"></script>
+
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+
+            // ── KaTeX marked extension ──────────────────────────────────────
+            // Handles all four common LaTeX delimiter styles:
+            //   Display: $$...$$ and \[...\]
+            //   Inline:  $...$ and \(...\)
+            const mathExtension = {
+                extensions: [
+                    // Block math: $$...$$ or \[...\]
+                    {
+                        name:  'displayMath',
+                        level: 'block',
+                        start(src) {
+                            const i1 = src.indexOf('$$');
+                            const i2 = src.indexOf('\\[');
+                            if (i1 === -1) return i2;
+                            if (i2 === -1) return i1;
+                            return Math.min(i1, i2);
+                        },
+                        tokenizer(src) {
+                            // $$...$$
+                            let match = src.match(/^\$\$([\s\S]+?)\$\$/);
+                            if (match) return { type: 'displayMath', raw: match[0], text: match[1].trim() };
+                            // \[...\]
+                            match = src.match(/^\\\[([\s\S]+?)\\\]/);
+                            if (match) return { type: 'displayMath', raw: match[0], text: match[1].trim() };
+                        },
+                        renderer(token) {
+                            try {
+                                return '<div class="math-block">' +
+                                    katex.renderToString(token.text, {
+                                        displayMode:  true,
+                                        throwOnError: false,
+                                    }) + '</div>\n';
+                            } catch (e) {
+                                return `<pre class="math-error">${escHtmlStatic(token.text)}</pre>\n`;
+                            }
+                        },
+                    },
+                    // Inline math: $...$ or \(...\)
+                    {
+                        name:  'inlineMath',
+                        level: 'inline',
+                        start(src) {
+                            const i1 = src.indexOf('$');
+                            const i2 = src.indexOf('\\(');
+                            if (i1 === -1) return i2;
+                            if (i2 === -1) return i1;
+                            return Math.min(i1, i2);
+                        },
+                        tokenizer(src) {
+                            // $...$ (but not $$)
+                            let match = src.match(/^\$(?!\$)((?:[^$\\]|\\.)+?)\$/);
+                            if (match) return { type: 'inlineMath', raw: match[0], text: match[1].trim() };
+                            // \(...\)
+                            match = src.match(/^\\\(([\s\S]+?)\\\)/);
+                            if (match) return { type: 'inlineMath', raw: match[0], text: match[1].trim() };
+                        },
+                        renderer(token) {
+                            try {
+                                return katex.renderToString(token.text, {
+                                    displayMode:  false,
+                                    throwOnError: false,
+                                });
+                            } catch (e) {
+                                return `<code class="math-error">${escHtmlStatic(token.text)}</code>`;
+                            }
+                        },
+                    },
+                ],
+            };
+
+            marked.use(mathExtension);
+
+            // ── Syntax-highlighted code blocks ──────────────────────────────
             const renderer = new marked.Renderer();
             renderer.code = function (code, language) {
                 if (typeof code === 'object' && code !== null) {
                     language = code.lang || '';
-                    code = code.text || '';
+                    code     = code.text || '';
                 }
-                const validLang = language && hljs.getLanguage(language);
+                const validLang   = language && hljs.getLanguage(language);
                 const highlighted = validLang
                     ? hljs.highlight(code, { language, ignoreIllegals: true }).value
                     : hljs.highlightAuto(code).value;
                 const langLabel = language
                     ? `<span class="code-lang-label">${language}</span>`
                     : '<span class="code-lang-label"></span>';
-                // Escape the raw code for safe storage in data attribute
-                const escaped = code.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+                const escaped = code.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
                 return `
                 <div class="code-block-wrap">
                     <div class="code-block-header">
@@ -36,8 +113,16 @@
                     <pre><code class="hljs ${validLang ? 'language-' + language : ''}">${highlighted}</code></pre>
                 </div>`;
             };
+
             marked.setOptions({ renderer, breaks: true, gfm: true });
         });
+
+        // Static helper used inside the extension (before the main escHtml is defined)
+        function escHtmlStatic(str) {
+            return String(str)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
     </script>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -68,6 +153,16 @@
             user-select: text !important;
             -webkit-user-select: text !important;
         }
+
+        /* ── KaTeX overrides ────────────────────────────────────── */
+        .math-block {
+            overflow-x: auto;
+            padding: 0.6rem 0;
+            text-align: center;
+        }
+        .katex { color: var(--text-primary); font-size: 1.05em; }
+        .katex-display { margin: 0.5rem 0; }
+        .math-error { color: #f87171; font-size: 0.85rem; }
 
         /* ── Sidebar ────────────────────────────────────────────── */
         .sidebar {
@@ -446,6 +541,43 @@
         .welcome-screen h2 { font-weight: 600; margin-bottom: 0.5rem; }
         .welcome-screen p  { color: var(--text-secondary); }
 
+        /* ── Export toolbar ─────────────────────────────────────── */
+        .chat-toolbar {
+            display: none;
+            align-items: center;
+            justify-content: flex-end;
+            padding: 0.45rem 1.5rem;
+            background: var(--bg-primary);
+            border-bottom: 1px solid var(--border-color);
+            gap: 0.6rem;
+            min-height: 42px;
+        }
+        .export-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 0.32rem 0.85rem;
+            border-radius: 0.375rem;
+            font-size: 0.78rem;
+            font-family: inherit;
+            cursor: pointer;
+            transition: border-color 0.15s, color 0.15s, background 0.15s;
+            white-space: nowrap;
+        }
+        .export-btn:hover:not(:disabled) {
+            border-color: #e74c3c;
+            color: #e74c3c;
+            background: rgba(231,76,60,0.07);
+        }
+        .export-btn:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
+        .export-btn .bi { font-size: 0.9rem; }
+
         /* ── Responsive ─────────────────────────────────────────── */
         .mobile-menu-btn {
             display: none;
@@ -529,6 +661,13 @@
 
 <!-- ── Main ───────────────────────────────────────────────────────────── -->
 <div class="main-content">
+    <!-- Export toolbar (visible only when a chat is open) -->
+    <div class="chat-toolbar" id="chatToolbar">
+        <button class="export-btn" id="exportBtn" onclick="exportChat()">
+            <i class="bi bi-file-earmark-pdf-fill"></i>
+            <span>Export PDF</span>
+        </button>
+    </div>
     <div class="chat-container" id="chatContainer">
         <div class="welcome-screen" id="welcomeScreen">
             <h2>g4f Chat Desktop</h2>
@@ -805,13 +944,11 @@ async function sendMessage() {
     } catch (err) {
         if (err.name === 'AbortError') {
             wasAborted = true;
-            // Mark the partial response visually as stopped
             const el = document.querySelector(`#${assistantId} .message-content`);
             if (el && el.dataset.raw) {
                 el.dataset.raw += '\n\n*[Generation stopped]*';
                 el.innerHTML = marked.parse(el.dataset.raw);
             }
-            // Still refresh sidebar so partial response is saved
             await loadChatList();
             setActiveItem(currentSession);
         } else {
@@ -844,7 +981,6 @@ function addMessageToDOM(role, content, msgIndex) {
         : '<div class="assistant-icon"><i class="bi bi-robot"></i></div>';
     const label = role === 'user' ? 'You' : currentModel;
 
-    // Store message index on user messages so we know where to truncate
     if (role === 'user' && msgIndex !== undefined) {
         div.dataset.msgIndex = msgIndex;
     }
@@ -864,8 +1000,14 @@ function addMessageToDOM(role, content, msgIndex) {
                 <i class="bi bi-clipboard"></i>
             </button>
         </div>
-        <div class="message-content">${marked.parse(content)}</div>`;
+        <div class="message-content"></div>`;
     container.appendChild(div);
+
+    // Render markdown + math into the content div
+    const contentDiv = div.querySelector('.message-content');
+    contentDiv.dataset.raw = content;
+    contentDiv.innerHTML   = marked.parse(content);
+
     scrollToBottom();
 }
 
@@ -904,7 +1046,6 @@ function copyMessage(btn) {
 }
 
 function copyCode(btn) {
-    // Decode the HTML entities stored in data-code back to plain text
     const txt = document.createElement('textarea');
     txt.innerHTML = btn.dataset.code;
     navigator.clipboard.writeText(txt.value).then(() => {
@@ -918,9 +1059,6 @@ function copyCode(btn) {
 }
 
 // ── Edit message ───────────────────────────────────────────────────────
-
-// Returns the index the next user message will have in the messages array.
-// We count existing user+assistant message divs in the DOM to infer it.
 function msgIndexForNewMessage() {
     return document.querySelectorAll('#chatContainer .message').length;
 }
@@ -929,11 +1067,8 @@ function startEdit(btn) {
     if (isProcessing) return;
     const msgDiv     = btn.closest('.message');
     const contentDiv = msgDiv.querySelector('.message-content');
+    const originalText = contentDiv.dataset.raw || contentDiv.innerText.trim();
 
-    // Grab the plain text of the current message
-    const originalText = contentDiv.innerText.trim();
-
-    // Replace content with an editable textarea + action buttons
     contentDiv.innerHTML = `
         <textarea class="edit-textarea" id="editTextarea">${escHtml(originalText)}</textarea>
         <div class="edit-actions">
@@ -943,7 +1078,6 @@ function startEdit(btn) {
             </button>
         </div>`;
 
-    // Auto-resize the textarea to fit its content
     const ta = contentDiv.querySelector('.edit-textarea');
     ta.style.height = 'auto';
     ta.style.height = Math.min(ta.scrollHeight, 300) + 'px';
@@ -952,10 +1086,8 @@ function startEdit(btn) {
         ta.style.height = Math.min(ta.scrollHeight, 300) + 'px';
     });
     ta.focus();
-    // Move cursor to end
     ta.selectionStart = ta.selectionEnd = ta.value.length;
 
-    // Hide the edit/copy header buttons while editing
     msgDiv.querySelectorAll('.edit-btn, .copy-btn').forEach(b => b.style.visibility = 'hidden');
 }
 
@@ -964,14 +1096,14 @@ function cancelEdit(btn) {
     const contentDiv = msgDiv.querySelector('.message-content');
     const msgIndex   = parseInt(msgDiv.dataset.msgIndex, 10);
 
-    // Restore original content by re-fetching from the backend conversation
     fetch(`/api/conversations/${currentSession}`)
         .then(r => r.json())
         .then(data => {
             if (data.success) {
                 const msg = data.conversation.messages[msgIndex];
                 if (msg) {
-                    contentDiv.innerHTML = marked.parse(msg.content);
+                    contentDiv.dataset.raw = msg.content;
+                    contentDiv.innerHTML   = marked.parse(msg.content);
                 }
             }
         });
@@ -987,7 +1119,6 @@ async function saveEdit(btn) {
 
     const msgIndex = parseInt(msgDiv.dataset.msgIndex, 10);
 
-    // 1. Truncate backend messages from this index onwards
     try {
         const res = await fetch(`/api/conversations/${currentSession}/truncate`, {
             method:  'POST',
@@ -1000,13 +1131,11 @@ async function saveEdit(btn) {
         return;
     }
 
-    // 2. Remove this message and all subsequent DOM message nodes
     const container  = document.getElementById('chatContainer');
     const allMsgs    = [...container.querySelectorAll('.message')];
     const thisIndex  = allMsgs.indexOf(msgDiv);
     allMsgs.slice(thisIndex).forEach(el => el.remove());
 
-    // 3. Re-send via the normal sendMessage flow by injecting into the input
     const input = document.getElementById('messageInput');
     input.value = newText;
     autoResize(input);
@@ -1051,11 +1180,68 @@ async function confirmDelete() {
     }
 }
 
+// ── Export ─────────────────────────────────────────────────────────────
+let isExporting = false;
+
+async function exportChat() {
+    if (!currentSession || isExporting) return;
+
+    // pywebview.api is only available inside the desktop app.
+    // If somehow running in a plain browser, warn and bail.
+    if (!window.pywebview || !window.pywebview.api) {
+        setStatus('Export requires the desktop app environment.');
+        return;
+    }
+
+    isExporting = true;
+    const btn = document.getElementById('exportBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> <span>Building…</span>';
+    setStatus('Opening save dialog…');
+
+    try {
+        // This calls Api.save_pdf() in main.py which:
+        //   1. Opens the native OS Save-As dialog
+        //   2. Compiles the PDF (or writes .tex)
+        //   3. Saves directly to the chosen path
+        const result = await window.pywebview.api.save_pdf(currentSession);
+
+        if (!result) {
+            // Shouldn't happen, but guard against null
+            throw new Error('No response from export API');
+        }
+
+        if (!result.success) {
+            if (result.error === 'cancelled') {
+                setStatus('Export cancelled.');
+            } else {
+                throw new Error(result.error || 'Unknown export error');
+            }
+            return;
+        }
+
+        if (result.type === 'pdf') {
+            setStatus(`✓ PDF saved to: ${result.path}`);
+        } else {
+            setStatus(`Saved .tex to: ${result.path}  —  compile with xelatex to get a PDF`);
+        }
+
+    } catch (err) {
+        console.error('Export failed:', err);
+        setStatus('Export failed: ' + err.message);
+    } finally {
+        isExporting = false;
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-file-earmark-pdf-fill"></i> <span>Export PDF</span>';
+    }
+}
+
 // ── Utilities ──────────────────────────────────────────────────────────
 function updateSendBtn() {
     const input   = document.getElementById('messageInput');
     const sendBtn = document.getElementById('sendBtn');
     const stopBtn = document.getElementById('stopBtn');
+    const toolbar = document.getElementById('chatToolbar');
 
     if (isProcessing) {
         sendBtn.style.display = 'none';
@@ -1064,6 +1250,11 @@ function updateSendBtn() {
         sendBtn.style.display = 'block';
         stopBtn.style.display = 'none';
         sendBtn.disabled = !input.value.trim();
+    }
+
+    // Show toolbar (with export button) only when a conversation is open
+    if (toolbar) {
+        toolbar.style.display = currentSession ? 'flex' : 'none';
     }
 }
 
